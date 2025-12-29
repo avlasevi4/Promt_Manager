@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Prompt Manager</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b0d12">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PM">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+:root{
+  --bg:#0b0d12; --text:#e7ebff; --muted:#8e97b3;
+  --panel:#111525; --panel2:#0f1324; --border:#1e2642;
+  --head:#182042; --hover:#1a2040;
+  --accent:#7c9cff; --accentBg: rgba(124,156,255,.13);
+  --warn:#ffd36a; --warnBg: rgba(255,211,106,.13);
+  --danger:#ff5c7a; --shadow: rgba(0,0,0,.55);
+}
+body.theme-light{
+  --bg:#f6f7fb; --text:#141a2a; --muted:#5e6a8b;
+  --panel:#ffffff; --panel2:#f1f3fb; --border:#d8def0;
+  --head:#e9edfb; --hover:#f0f3ff;
+  --accent:#365cff; --accentBg: rgba(54,92,255,.10);
+  --warn:#b98300; --warnBg: rgba(185,131,0,.12);
+  --danger:#c01f3f; --shadow: rgba(0,0,0,.18);
+}
+
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--text)}
+header{padding:16px 20px;border-bottom:1px solid var(--border)}
+h1{margin:0;font-size:22px}
+.sub{color:var(--muted);font-size:13px}
+.wrap{padding:20px;max-width:1200px;margin:auto}
+
+input, textarea, button{
+  background:var(--panel); color:var(--text);
+  border:1px solid var(--border); border-radius:10px;
+  padding:10px; font-size:14px; box-sizing:border-box;
+}
+textarea{min-height:80px}
+button{cursor:pointer}
+button.primary{background:var(--accentBg);border-color:color-mix(in srgb, var(--accent) 40%, var(--border))}
+button.danger{background:color-mix(in srgb, var(--danger) 14%, transparent);border-color:color-mix(in srgb, var(--danger) 40%, var(--border))}
+button.ghost{background:var(--panel2);border-color:var(--border)}
+button.small{padding:7px 9px;font-size:12px;border-radius:9px}
+
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.form .full{grid-column:1/-1}
+
+.topbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.topbar input[type="search"]{flex:1;min-width:240px}
+.pill{
+  display:inline-flex;gap:8px;align-items:center;padding:8px 10px;border:1px dashed var(--border);
+  border-radius:999px;color:var(--muted);font-size:12px;background:var(--panel2)
+}
+.top-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:12px;overflow:hidden}
+th,td{padding:12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--head);font-size:13px}
+tr:hover{background:var(--hover)}
+.tags span{display:inline-block;background:var(--head);padding:4px 8px;border-radius:999px;font-size:12px;margin:2px}
+.actions button{margin:2px;font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;white-space:pre-wrap;line-height:1.35}
+.preview{color:color-mix(in srgb, var(--text) 85%, var(--muted));opacity:.95;max-height:3.6em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.copyblock{border:1px dashed var(--border);border-radius:10px;padding:10px;background:var(--panel2);cursor:pointer}
+.copyblock:hover{border-color:color-mix(in srgb, var(--accent) 45%, var(--border));background:color-mix(in srgb, var(--accent) 10%, var(--panel2))}
+.details-row td{background:var(--panel2);border-bottom:1px solid var(--border)}
+.details{display:none;padding:8px 0}
+.details.open{display:block}
+
+.footer-notes{margin-top:12px;color:var(--muted);font-size:12px;line-height:1.45}
+
+.toast{
+  position:fixed;right:16px;bottom:16px;background:color-mix(in srgb, var(--panel) 92%, transparent);
+  border:1px solid var(--border);border-radius:12px;padding:10px 12px;
+  box-shadow:0 18px 50px color-mix(in srgb, var(--shadow) 80%, transparent);
+  color:var(--text);opacity:0;transform:translateY(10px);transition:.2s ease;pointer-events:none;font-size:13px;z-index:40
+}
+.toast.show{opacity:1;transform:translateY(0)}
+
+.version-badge{
+  position:fixed;right:14px;top:14px;background:color-mix(in srgb, var(--panel2) 92%, transparent);
+  border:1px solid var(--border);border-radius:12px;padding:8px 10px;
+  font-size:11px;color:var(--muted);
+  box-shadow:0 12px 40px color-mix(in srgb, var(--shadow) 70%, transparent);
+  z-index:50;
+  user-select:none;
+}
+.version-badge a{color:var(--accent);text-decoration:none}
+.version-badge a:hover{text-decoration:underline}
+.version-badge .more{display:block;margin-top:2px}
+.version-badge .titleline{color:var(--muted)}
+
+/* Import highlight */
+tr.flash td{position:relative;animation:flashBg 2.4s ease-out 1}
+@keyframes flashBg{
+  0%{background:color-mix(in srgb, var(--accent) 22%, transparent)}
+  40%{background:color-mix(in srgb, var(--accent) 14%, transparent)}
+  100%{background:transparent}
+}
+.badge-new{
+  display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;
+  border:1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background:var(--accentBg);color:color-mix(in srgb, var(--text) 85%, var(--accent))
+}
+.badge-upd{
+  display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;
+  border:1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  background:var(--warnBg);color:color-mix(in srgb, var(--text) 80%, var(--warn))
+}
+
+/* Platform combobox */
+.combo{position:relative;display:flex;gap:8px;align-items:stretch}
+.combo input{width:100%}
+.combo button{
+  width:44px;display:flex;align-items:center;justify-content:center;
+  border-radius:10px;background:var(--panel2);border:1px solid var(--border);
+  color:color-mix(in srgb, var(--text) 80%, var(--muted));
+}
+.combo button:hover{border-color:color-mix(in srgb, var(--accent) 45%, var(--border))}
+.menu{
+  position:absolute;left:0;right:0;top:calc(100% + 6px);
+  background:var(--panel2);border:1px solid var(--border);border-radius:12px;
+  box-shadow:0 18px 60px color-mix(in srgb, var(--shadow) 75%, transparent);
+  max-height:260px;overflow:auto;display:none;z-index:60;
+}
+.menu.open{display:block}
+.item{padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);color:var(--text)}
+.item:last-child{border-bottom:none}
+.item:hover,.item.active{background:color-mix(in srgb, var(--accent) 10%, var(--panel2))}
+.menu .empty{padding:10px 12px;color:var(--muted)}
+
+/* Mobile cards */
+.cards{display:none}
+.card{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:12px;
+  margin:10px 0;
+  box-shadow:0 10px 26px color-mix(in srgb, var(--shadow) 22%, transparent);
+}
+.card-top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.card-title{font-weight:700}
+.card-meta{color:var(--muted);font-size:12px;margin-top:2px}
+.card-tags{margin-top:8px}
+.card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.card-preview{margin-top:10px}
+.card-details{display:none;margin-top:10px}
+.card-details.open{display:block}
+.hr{height:1px;background:var(--border);margin:10px 0}
+
+@media (max-width: 860px){
+  .form{grid-template-columns:1fr}
+}
+@media (max-width: 720px){
+  header{padding-right:96px;} /* give space so badge doesn't overlap title */
+  .wrap{padding:14px}
+  .topbar{flex-direction:column;align-items:stretch}
+  .topbar input[type="search"]{min-width:0}
+  .top-actions{width:100%;justify-content:space-between}
+  table{display:none}
+  .cards{display:block}
+  /* badge becomes compact */
+  .version-badge{
+    right:10px;top:10px;
+    font-size:10px;
+    padding:6px 8px;
+    opacity:.75;
+    max-width:150px;
+  }
+  .version-badge .more{display:none}
+  .version-badge.expanded{opacity:1}
+  .version-badge.expanded .more{display:block}
+}
+</style>
+</head>
+
+<body>
+<header>
+  <h1>Prompt Manager</h1>
+  <div class="sub">Личная локальная база промтов (RU / EN). Данные сохраняются в браузере (LocalStorage).</div>
+</header>
+
+<div class="wrap">
+  <div class="topbar">
+    <input id="q" type="search" placeholder="Поиск по названию, тегам, RU/EN, заметкам…" oninput="render()">
+    <div class="top-actions">
+      <span class="pill">Всего: <b id="count">0</b></span>
+      <button class="ghost small" onclick="toggleTheme()" id="themeBtn" title="Переключить тему" aria-label="Toggle theme">🌙 Тема</button>
+      <button class="ghost small" onclick="exportJSON()">⬆ Export</button>
+      <button class="ghost small" onclick="importJSON()">⬇ Import</button>
+    </div>
+  </div>
+
+  <div class="form">
+    <input id="title" placeholder="Название промта">
+
+    <div class="combo" id="platformCombo">
+      <input id="platform" placeholder="Платформа (выбери из списка или введи свою)" autocomplete="off">
+      <button type="button" id="platformBtn" title="Показать список">▾</button>
+      <div class="menu" id="platformMenu"></div>
+    </div>
+
+    <input id="tags" class="full" placeholder="Теги через запятую">
+    <textarea id="ru" placeholder="Prompt RU"></textarea>
+    <textarea id="en" placeholder="Prompt EN"></textarea>
+    <textarea id="notes" class="full" placeholder="Заметки"></textarea>
+
+    <button class="primary" onclick="save()">Сохранить</button>
+    <button class="ghost" onclick="resetForm()">Сброс</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:34px"></th>
+        <th>Название</th>
+        <th>Платформа</th>
+        <th>Теги</th>
+        <th>Preview</th>
+        <th style="width:220px">Действия</th>
+      </tr>
+    </thead>
+    <tbody id="list"></tbody>
+  </table>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="footer-notes">
+    • ▸ раскрывает промт; при открытии одного пункта остальные автоматически сворачиваются.<br>
+    • Клик по RU / EN в раскрытом блоке — копирование промта в буфер обмена.<br>
+    • <b>⬆ Export</b> — сохраняет всю базу промтов в файл. Используй для резервного копирования и переноса на другой компьютер или браузер.<br>
+    • <b>⬇ Import</b> — загружает базу из JSON-файла. Промты добавляются и обновляются по ID, существующие данные не стираются.<br>
+    • После Import новые и обновлённые промты подсвечиваются в списке.
+  </div>
+</div>
+
+<div class="toast" id="toast">Скопировано ✅</div>
+
+<div class="version-badge" id="versionBadge" title="Нажми, чтобы показать/скрыть детали">
+  <div class="titleline">PM v.7.7 PWA</div>
+  <div class="more">
+    © Авласевич Сергей<br>
+    <a href="https://t.me/avlasevi4ai" target="_blank">t.me/avlasevi4ai</a>
+  </div>
+</div>
+
+<script>
+const KEY="PROMPT_MANAGER";
+const PLAT_KEY="PROMPT_MANAGER_PLATFORMS";
+const THEME_KEY="PROMPT_MANAGER_THEME";
+let editing=null;
+
+const flashMeta = new Map(); // id -> "new" | "upd"
+let flashTimer = null;
+
+const DEFAULT_PLATFORMS = ["Kling","NanoBanana","Seedream","ChatGPT","Runway","Sora","VEO"];
+/* Export filename: auto device tag + timestamp */
+function getAutoDeviceTag(){
+  const ua = (navigator.userAgent || "").toLowerCase();
+  if(ua.includes("android")) return "AND";
+  if(ua.includes("iphone") || ua.includes("ipad") || ua.includes("ipod")) return "IOS";
+  if(ua.includes("windows")) return "WIN";
+  if(ua.includes("mac os") || ua.includes("macintosh")) return "MAC";
+  if(ua.includes("linux")) return "LNX";
+  return "DEV";
+}
+function makeExportFilename(){
+  const d = new Date();
+  const pad = n => String(n).padStart(2,"0");
+  const stamp = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}`;
+  return `PM_${getAutoDeviceTag()}_${stamp}.json`;
+}
+
+
+/* Theme */
+function applyTheme(){
+  const t = localStorage.getItem(THEME_KEY) || "dark";
+  document.body.classList.toggle("theme-light", t === "light");
+  document.getElementById("themeBtn").textContent = (t === "light") ? "☀️ Тема" : "🌙 Тема";
+}
+function toggleTheme(){
+  const isLight = document.body.classList.contains("theme-light");
+  localStorage.setItem(THEME_KEY, isLight ? "dark" : "light");
+  applyTheme();
+}
+applyTheme();
+
+/* Version badge: compact on mobile, tap to expand */
+const vb = document.getElementById("versionBadge");
+vb.addEventListener("click", ()=> vb.classList.toggle("expanded"));
+
+/* Storage */
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||"[]")}catch{return[]}}
+function saveData(d){localStorage.setItem(KEY,JSON.stringify(d))}
+
+function loadPlatforms(){
+  let stored=[];
+  try{ stored = JSON.parse(localStorage.getItem(PLAT_KEY)||"[]"); }catch{ stored=[]; }
+  const all = [...DEFAULT_PLATFORMS, ...(Array.isArray(stored)?stored:[])];
+  const seen = new Set();
+  const out = [];
+  for(const p of all){
+    const s = (p??"").toString().trim();
+    if(!s) continue;
+    const k = s.toLowerCase();
+    if(seen.has(k)) continue;
+    seen.add(k);
+    out.push(s);
+  }
+  return out;
+}
+function savePlatforms(customList){ localStorage.setItem(PLAT_KEY, JSON.stringify(customList)); }
+function addPlatform(name){
+  const s = (name??"").toString().trim();
+  if(!s) return;
+  const lowerDefaults = DEFAULT_PLATFORMS.map(x=>x.toLowerCase());
+  const exists = loadPlatforms().some(x => x.toLowerCase() === s.toLowerCase());
+  if(exists) return;
+
+  let custom=[];
+  try{ custom = JSON.parse(localStorage.getItem(PLAT_KEY)||"[]"); }catch{ custom=[]; }
+  if(!lowerDefaults.includes(s.toLowerCase())){
+    custom.push(s);
+    const seen = new Set();
+    const out=[];
+    for(const p of custom){
+      const t=(p??"").toString().trim();
+      if(!t) continue;
+      const k=t.toLowerCase();
+      if(seen.has(k)) continue;
+      seen.add(k);
+      out.push(t);
+    }
+    savePlatforms(out);
+  }
+  renderPlatformMenu();
+}
+
+/* Utils */
+function escapeHtml(s){
+  return (s??"").toString().replaceAll("&","&amp;").replaceAll("<","&lt;")
+    .replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
+}
+function parseTags(s){return(s??"").split(",").map(t=>t.trim()).filter(Boolean)}
+function showToast(m="Скопировано ✅"){
+  const t=document.getElementById("toast");
+  t.textContent=m; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),1400);
+}
+
+/* Robust clipboard copy for mobile */
+async function copyText(text){
+  const t = (text ?? "").toString();
+  // 1) modern clipboard (needs secure context, permissions, etc.)
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(t);
+      showToast("Скопировано ✅");
+      return true;
+    }
+  }catch(e){ /* fall through */ }
+
+  // 2) fallback: hidden textarea + execCommand (works on many mobiles)
+  try{
+    const ta = document.createElement("textarea");
+    ta.value = t;
+    ta.setAttribute("readonly","");
+    ta.style.position="fixed";
+    ta.style.top="-1000px";
+    ta.style.left="-1000px";
+    ta.style.opacity="0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length); // iOS
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    if(ok){
+      showToast("Скопировано ✅");
+      return true;
+    }
+  }catch(e){ /* ignore */ }
+
+  // 3) last resort
+  showToast("Не удалось скопировать ❌");
+  return false;
+}
+
+/* Expand logic (desktop) */
+function toggleDetails(id){
+  document.querySelectorAll(".details").forEach(d=>{
+    if(d.dataset.id!==id)d.classList.remove("open");
+  });
+  const c=document.querySelector(`.details[data-id="${CSS.escape(id)}"]`);
+  if(c)c.classList.toggle("open");
+}
+
+/* Export/Import */
+function exportJSON(){
+  const p={version:"7.3",exportedAt:new Date().toISOString(),items:load(),platforms: loadPlatforms()};
+  const b=new Blob([JSON.stringify(p,null,2)],{type:"application/json"});
+  const u=URL.createObjectURL(b);
+  const a=document.createElement("a");
+  a.href=u;a.download=makeExportFilename();
+  a.click();URL.revokeObjectURL(u);
+  showToast("Экспорт готов ✅");
+}
+
+function normalizeIncoming(x){
+  if(!x||typeof x!=="object") return null;
+  return {
+    id:(x.id??crypto.randomUUID()).toString(),
+    title:(x.title??"").toString(),
+    platform:(x.platform??"").toString(),
+    tags:Array.isArray(x.tags)?x.tags:parseTags(x.tags),
+    ru:(x.ru??"").toString(),
+    en:(x.en??"").toString(),
+    notes:(x.notes??"").toString()
+  };
+}
+
+function importJSON(){
+  const i=document.createElement("input");
+  i.type="file"; i.accept="application/json";
+  i.onchange=async()=>{
+    const f=i.files[0]; if(!f) return;
+    let added=0, updated=0;
+    flashMeta.clear();
+
+    try{
+      const j=JSON.parse(await f.text());
+      const arr=Array.isArray(j)?j:j.items;
+      if(!Array.isArray(arr)) throw new Error("Неверный формат JSON");
+
+      const plats = (Array.isArray(j.platforms) ? j.platforms : []);
+      for(const p of plats) addPlatform(p);
+
+      const current = load();
+      const map=new Map(current.map(x=>[x.id,x]));
+
+      arr.forEach(x=>{
+        const n = normalizeIncoming(x);
+        if(!n) return;
+        if(n.platform) addPlatform(n.platform);
+
+        if(map.has(n.id)){
+          const old = map.get(n.id);
+          const changed = JSON.stringify(old) !== JSON.stringify(n);
+          map.set(n.id,n);
+          if(changed){ updated++; flashMeta.set(n.id,"upd"); }
+        } else {
+          map.set(n.id,n);
+          added++; flashMeta.set(n.id,"new");
+        }
+      });
+
+      saveData([...map.values()]);
+      render();
+      showToast(`Импорт: +${added}, обновлено ${updated} ✅`);
+
+      if(flashTimer) clearTimeout(flashTimer);
+      flashTimer = setTimeout(()=>{
+        flashMeta.clear();
+        render();
+      }, 4500);
+
+    }catch(e){
+      alert("Не удалось импортировать: " + (e?.message || e));
+    }
+  };
+  i.click();
+}
+
+/* Render: now uses data-attributes + event delegation (safe for any prompt text) */
+function render(){
+  const q=(document.getElementById("q").value||"").toLowerCase();
+  const data=load().filter(p=>[p.title,p.platform,(p.tags||[]).join(" "),p.ru,p.en,p.notes].join("\n").toLowerCase().includes(q));
+  document.getElementById("count").textContent=data.length;
+
+  const tb=document.getElementById("list"); tb.innerHTML="";
+  const cards=document.getElementById("cards"); cards.innerHTML="";
+
+  data.forEach(p=>{
+    const prev=((p.ru||"")+"\n"+(p.en||"")).slice(0,260);
+    const flashType = flashMeta.get(p.id);
+    const flashClass = flashType ? "flash" : "";
+    const label = flashType === "new"
+      ? `<span class="badge-new">NEW</span>`
+      : (flashType === "upd" ? `<span class="badge-upd">UPDATED</span>` : "");
+
+    tb.insertAdjacentHTML("beforeend",`
+      <tr class="${flashClass}" data-id="${p.id}">
+        <td><button class="ghost small" data-action="toggleRow" data-id="${p.id}">▸</button></td>
+        <td><b>${escapeHtml(p.title)}</b>${label}<br><small style="color:var(--muted)">${escapeHtml(p.notes)}</small></td>
+        <td>${escapeHtml(p.platform)}</td>
+        <td class="tags">${(p.tags||[]).map(t=>`<span>${escapeHtml(t)}</span>`).join("")}</td>
+        <td class="mono preview">${escapeHtml(prev)}</td>
+        <td class="actions">
+          <button class="small" data-action="copy" data-kind="ru" data-id="${p.id}">RU</button>
+          <button class="small" data-action="copy" data-kind="en" data-id="${p.id}">EN</button>
+          <button class="small primary" data-action="edit" data-id="${p.id}">✏️</button>
+          <button class="small danger" data-action="del" data-id="${p.id}">🗑</button>
+        </td>
+      </tr>
+      <tr class="details-row">
+        <td colspan="6">
+          <div class="details" data-id="${p.id}">
+            <div class="mono copyblock" data-action="copy" data-kind="ru" data-id="${p.id}"><b>RU</b>\n${escapeHtml(p.ru)}</div>
+            <div style="height:8px"></div>
+            <div class="mono copyblock" data-action="copy" data-kind="en" data-id="${p.id}"><b>EN</b>\n${escapeHtml(p.en)}</div>
+          </div>
+        </td>
+      </tr>
+    `);
+
+    const tags = (p.tags||[]).map(t=>`<span>${escapeHtml(t)}</span>`).join("");
+    const prev2=((p.ru||"")+"\n"+(p.en||"")).slice(0,320);
+
+    cards.insertAdjacentHTML("beforeend",`
+      <div class="card ${flashClass}" data-id="${p.id}">
+        <div class="card-top">
+          <div>
+            <div class="card-title">${escapeHtml(p.title)} ${label}</div>
+            <div class="card-meta">${escapeHtml(p.platform)}${p.notes?(" • "+escapeHtml(p.notes)):""}</div>
+          </div>
+          <button class="ghost small" data-action="toggleCard" data-id="${p.id}">▾</button>
+        </div>
+        <div class="card-tags tags">${tags}</div>
+        <div class="card-preview mono preview">${escapeHtml(prev2)}</div>
+
+        <div class="card-actions">
+          <button class="small" data-action="copy" data-kind="ru" data-id="${p.id}">RU</button>
+          <button class="small" data-action="copy" data-kind="en" data-id="${p.id}">EN</button>
+          <button class="small primary" data-action="edit" data-id="${p.id}">✏️</button>
+          <button class="small danger" data-action="del" data-id="${p.id}">🗑</button>
+        </div>
+
+        <div class="card-details" id="card-${p.id}">
+          <div class="hr"></div>
+          <div class="mono copyblock" data-action="copy" data-kind="ru" data-id="${p.id}"><b>RU</b>\n${escapeHtml(p.ru)}</div>
+          <div style="height:8px"></div>
+          <div class="mono copyblock" data-action="copy" data-kind="en" data-id="${p.id}"><b>EN</b>\n${escapeHtml(p.en)}</div>
+        </div>
+      </div>
+    `);
+  });
+}
+
+/* Event delegation: handles both table and cards */
+document.addEventListener("click", (e)=>{
+  const el = e.target.closest("[data-action]");
+  if(!el) return;
+
+  const action = el.dataset.action;
+  const id = el.dataset.id;
+  const kind = el.dataset.kind;
+
+  const getItem = () => load().find(x=>x.id===id);
+
+  if(action === "toggleRow"){
+    toggleDetails(id);
+  } else if(action === "toggleCard"){
+    document.querySelectorAll(".card-details").forEach(d=>{
+      if(d.id !== "card-"+id) d.classList.remove("open");
+    });
+    const d = document.getElementById("card-"+id);
+    if(d) d.classList.toggle("open");
+  } else if(action === "copy"){
+    const p = getItem(); if(!p) return;
+    copyText(kind === "en" ? p.en : p.ru);
+  } else if(action === "edit"){
+    edit(id);
+  } else if(action === "del"){
+    delPrompt(id);
+  }
+});
+
+/* Platform combobox */
+const platformInput = document.getElementById("platform");
+const platformBtn = document.getElementById("platformBtn");
+const platformMenu = document.getElementById("platformMenu");
+let activeIndex = -1;
+let currentItems = [];
+
+function openMenu(){ renderPlatformMenu(); platformMenu.classList.add("open"); }
+function closeMenu(){ platformMenu.classList.remove("open"); activeIndex = -1; }
+function setActive(idx){
+  const els = platformMenu.querySelectorAll(".item");
+  els.forEach(e => e.classList.remove("active"));
+  if(idx >= 0 && idx < els.length){
+    els[idx].classList.add("active");
+    els[idx].scrollIntoView({block:"nearest"});
+  }
+}
+function choose(value){
+  platformInput.value = value;
+  addPlatform(value);
+  closeMenu();
+}
+function renderPlatformMenu(){
+  const all = loadPlatforms();
+  const q = (platformInput.value || "").trim().toLowerCase();
+  const filtered = all.filter(p => p.toLowerCase().includes(q));
+  currentItems = filtered;
+
+  platformMenu.innerHTML = "";
+  if(filtered.length === 0){
+    platformMenu.innerHTML = `<div class="empty">Нет совпадений. Введи свою платформу и она сохранится.</div>`;
+    return;
+  }
+  filtered.forEach((p, idx) => {
+    platformMenu.insertAdjacentHTML("beforeend", `<div class="item" data-idx="${idx}">${escapeHtml(p)}</div>`);
+  });
+  platformMenu.querySelectorAll(".item").forEach(el => {
+    el.addEventListener("mousedown", (ev)=>{
+      ev.preventDefault();
+      const idx = Number(el.dataset.idx);
+      choose(currentItems[idx]);
+    });
+  });
+}
+platformBtn.addEventListener("click", ()=>{
+  if(platformMenu.classList.contains("open")) closeMenu();
+  else { platformInput.focus(); openMenu(); }
+});
+platformInput.addEventListener("focus", ()=>openMenu());
+platformInput.addEventListener("input", ()=>{ openMenu(); });
+platformInput.addEventListener("keydown", (e)=>{
+  const items = platformMenu.querySelectorAll(".item");
+  if(e.key === "ArrowDown"){
+    e.preventDefault();
+    if(!platformMenu.classList.contains("open")) openMenu();
+    activeIndex = Math.min(activeIndex + 1, items.length - 1);
+    setActive(activeIndex);
+  } else if(e.key === "ArrowUp"){
+    e.preventDefault();
+    activeIndex = Math.max(activeIndex - 1, 0);
+    setActive(activeIndex);
+  } else if(e.key === "Enter"){
+    if(platformMenu.classList.contains("open") && items.length){
+      e.preventDefault();
+      if(activeIndex < 0) activeIndex = 0;
+      choose(currentItems[activeIndex]);
+    } else {
+      addPlatform(platformInput.value);
+    }
+  } else if(e.key === "Escape"){
+    closeMenu();
+  }
+});
+platformInput.addEventListener("blur", ()=>{
+  setTimeout(()=>{
+    if(document.activeElement !== platformBtn) closeMenu();
+    addPlatform(platformInput.value);
+  }, 120);
+});
+document.addEventListener("click", (e)=>{
+  const combo = document.getElementById("platformCombo");
+  if(!combo.contains(e.target)) closeMenu();
+});
+
+/* CRUD */
+function save(){
+  const d=load();
+  const plat = (platformInput.value||"").trim();
+  if(plat) addPlatform(plat);
+
+  const it={id:editing||crypto.randomUUID(),title:title.value,platform:plat,tags:parseTags(tags.value),ru:ru.value,en:en.value,notes:notes.value};
+  const i=d.findIndex(x=>x.id===it.id);
+  i>=0?d.splice(i,1,it):d.unshift(it);
+  saveData(d);
+  resetForm();
+  render();
+  showToast(i>=0?"Обновлено ✅":"Сохранено ✅");
+}
+function edit(id){
+  const p=load().find(x=>x.id===id); if(!p) return;
+  editing=id;
+  title.value=p.title;
+  platformInput.value=p.platform;
+  tags.value=(p.tags||[]).join(", ");
+  ru.value=p.ru;
+  en.value=p.en;
+  notes.value=p.notes;
+  document.querySelectorAll(".details").forEach(d=>d.classList.remove("open"));
+  document.querySelectorAll(".card-details").forEach(d=>d.classList.remove("open"));
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+function delPrompt(id){
+  if(!confirm("Удалить промт?")) return;
+  saveData(load().filter(x=>x.id!==id));
+  render();
+  showToast("Удалено 🗑");
+}
+function resetForm(){
+  editing=null;
+  title.value=""; platformInput.value=""; tags.value="";
+  ru.value=""; en.value=""; notes.value="";
+}
+
+/* Init */
+renderPlatformMenu();
+render();
+</script>
+
+<script>
+// PWA: register service worker (requires serving over http(s) or localhost)
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+</script>
+
+</body>
+</html>
